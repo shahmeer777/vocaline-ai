@@ -16,7 +16,7 @@ Development uses SQLite in `.private/vocaline.db` until both `TURSO_DATABASE_URL
 
 Keep development bound to loopback. On a hosted site, configure Turso and set a random server-side `TRAINING_SECRET` of at least 32 characters. The owner enters that secret at `/training`. Without it, hosted editing is locked. This is a single-owner portfolio demo. Use separate authenticated accounts and business permissions before onboarding independent customers.
 
-Run `node verify-training.cjs` with Chrome and the local development server running. This creates and removes a temporary FAQ in the selected database.
+Run `node --env-file-if-exists=.env.local verify-training.cjs` on Node 24 with Chrome and the local development server running. This creates and removes a temporary FAQ in the selected database.
 
 ## Try the receptionist
 

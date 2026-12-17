@@ -12,6 +12,10 @@ async function check() {
     await page.goto(url + "/training");
     const btn = (name) => page.getByRole("button", { name, exact: true });
     const entry = btn(q);
+    if (process.env.TRAINING_SECRET) {
+      await page.locator('input[name="key"]').fill(process.env.TRAINING_SECRET);
+      await btn("Unlock").click();
+    }
     await page.locator("textarea").waitFor();
     console.log(await page.locator("small").innerText());
     const denied = await page.request.post(url + "/api/training", {
@@ -26,6 +30,10 @@ async function check() {
     await btn("Update answer").click();
     await btn("Publish answer").waitFor();
     await page.reload();
+    if (process.env.TRAINING_SECRET) {
+      await page.locator('input[name="key"]').fill(process.env.TRAINING_SECRET);
+      await btn("Unlock").click();
+    }
     await entry.waitFor();
     await page.locator("select").selectOption("1");
     await page.locator("textarea").waitFor();
