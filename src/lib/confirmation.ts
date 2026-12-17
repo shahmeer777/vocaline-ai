@@ -1,10 +1,20 @@
 import { extract, serviceNames } from "./chat";
+import {
+  asksSchedule,
+  clockAt,
+  clockPreference,
+  closedDay,
+  mentionedDay,
+  scheduleFor,
+  suggestedTimes,
+} from "./schedule";
 import type { Business, Message } from "./business";
 
 const fields = ["name", "phone", "service", "date"] as const;
 type Field = (typeof fields)[number];
 type Details = Record<Field, string>;
 export type Review = {
+  suggestions?: string[];
   services: string[];
   missingService?: boolean;
   details: Details;
@@ -234,10 +244,165 @@ export function reviewTurn(
     confirmed: { ...previous.confirmed },
   };
   const { details, confirmed } = next;
-  const input = raw
+  let input = raw
     .trim()
     .replaceAll("’", "'")
     .replace(/[.!?]+$/, "");
+  if (previous.suggestions) {
+    const option = input.match(
+      /^(?:i(?:'ll| will)? (?:take|prefer|want) |the |let's do )*(first|earlier|second|later|last)(?: one| option| time)?(?:,? please)?$/i,
+    );
+    if (option) {
+      const choice =
+        previous.suggestions[/first|earlier/i.test(option[1]) ? 0 : 1];
+      if (!choice)
+        return {
+          review: previous,
+          answer: "What time would you prefer instead?",
+        };
+      input = choice;
+    }
+  }
+  if (
+    /\b(?:what (?:have i|did i) (?:already )?(?:tell|told|give|given|ask|asked) you|what do you (?:know|remember|have) (?:about me|so far|for me)|what (?:have you|do you have) (?:got|written down)|read (?:it|that|everything) back|recap|summari[sz]e (?:my|the|this))\b/i.test(
+      input,
+    )
+  ) {
+    const summary = [
+      details.name && "the name " + details.name,
+      details.service && details.service.toLowerCase(),
+      details.date && "a preference for " + details.date,
+      details.phone &&
+        "a callback number ending in " +
+          details.phone.slice(-4).split("").join(" "),
+    ].filter(Boolean);
+    return {
+      review: previous,
+      answer: summary.length
+        ? "So far I have " +
+          new Intl.ListFormat("en-US").format(summary) +
+          "." +
+          (previous.complete ? " Your demo request was saved." : "")
+        : "I don’t have any appointment details from you yet.",
+    };
+  }
+  const wantsBooking =
+    /\b(?:book|schedule|reserve|make an appointment)\b/i.test(input) &&
+    !/\b(?:cancel|don't|do not|not ready|can't)\b/i.test(input);
+  if (
+    /^(?:what(?:'s| is) the (?:current )?time|what time is it)(?: there| now| right now)?$/i.test(
+      input,
+    )
+  ) {
+    const current = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Chicago",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date());
+    return {
+      review: previous,
+      answer: "It’s " + current + " Central time here.",
+    };
+  }
+  if (
+    /\b(?:what (?:time|day|date) (?:is|was) my|what (?:time|day|date) did (?:i|we)|when is my|remind me (?:of|about) my)\b/i.test(
+      input,
+    )
+  ) {
+    return {
+      review: previous,
+      answer: details.date
+        ? "Your " +
+          (previous.complete ? "demo request" : "preferred time") +
+          " is " +
+          details.date +
+          "."
+        : "We haven’t picked a time yet. We’re open " +
+          business.hours +
+          " Central time.",
+    };
+  }
+  if (
+    /\b(?:what(?:'s| is) my name|do you (?:know|remember) my name|who am i)\b/i.test(
+      input,
+    ) &&
+    !/\b(?:talking|speaking)\b/i.test(input)
+  )
+    return {
+      review: previous,
+      answer: details.name
+        ? "I have your name as " + details.name + "."
+        : "I don’t have your name yet.",
+    };
+  const scheduleQuestion =
+    asksSchedule(input) && !/^what are your hours$/i.test(input);
+  if (scheduleQuestion) {
+    const { hours } = scheduleFor(business);
+    const requestedDay = mentionedDay(input);
+    const closed = closedDay(input, business);
+    const services = serviceNames(input, business);
+    const requested =
+      wantsBooking ||
+      /\b(?:appointments?|slots?|openings?|availability|available|bookings?|earliest|latest)\b/i.test(
+        input,
+      );
+    if (!previous.complete && requested) {
+      next.booking = true;
+      if (services.length && !details.service) {
+        next.services = services;
+        details.service = new Intl.ListFormat("en-US").format(services);
+      }
+      if (requestedDay && !closed && !details.date) details.date = requestedDay;
+      if (!next.pending && !details.date) next.asking = "date";
+    }
+    next.suggestions = undefined;
+    if (closed)
+      return {
+        review: next,
+        answer:
+          "We’re closed on " +
+          closed +
+          "s. We’re open " +
+          business.hours +
+          " Central time.",
+      };
+    const opening =
+      "We’re open " +
+      (requestedDay ? requestedDay + " from " + hours : business.hours) +
+      " Central time.";
+    if (
+      !requested &&
+      (!previous.booking || /\b(?:hours|open|close)\b/i.test(input))
+    )
+      return { review: next, answer: opening };
+    if (previous.complete)
+      return {
+        review: previous,
+        answer: opening + " Your demo request is for " + details.date + ".",
+      };
+    next.suggestions = suggestedTimes(input + " " + details.date, business).map(
+      (h) => clockAt(h),
+    );
+    if (!next.suggestions.length)
+      return {
+        review: next,
+        answer: opening + " Would another day work for you?",
+      };
+    const [a, b] = next.suggestions;
+    const purpose = details.service
+      ? " for " + details.service.toLowerCase()
+      : "";
+    return {
+      review: next,
+      answer:
+        opening +
+        " I can’t see live openings. Would you like to request " +
+        a +
+        (b ? " or " + b : "") +
+        purpose +
+        "?",
+    };
+  }
   // Policy and preparation questions can mention a service without requesting it.
   if (
     /^(?:how (?:do|can) (?:i|we) (?:make an appointment|book|schedule)|is this a real (?:booking|appointment)|what (?:should|do|can) (?:i|we) bring\b.*|can (?:i|we) (?:tour|view) .* (?:remotely|online|virtually))$/i.test(
@@ -270,6 +435,18 @@ export function reviewTurn(
     };
   }
   const pending = previous.pending;
+  // A side question is not a correction to the field currently being collected.
+  if (
+    !wantsBooking &&
+    !/\b(?:change|instead|make it|move it|correct|reschedule|cancel|how about|what about)\b/i.test(
+      input,
+    ) &&
+    /^(?:(?:well|actually|first|okay|wait|sorry|also|and|but)[, ]+)*(?:why|where|how much|how long|what (?:is|are|does|do|should|if)|do you|does|is there|can you (?:tell|explain)|can i (?:ask|bring|pay)|tell me about|are there)\b/i.test(
+      input,
+    )
+  ) {
+    return { review: previous, answer: "" };
+  }
   const response = input.replace(/^(?:(?:oh|ah|uh|um|well)[,\s]+)+/i, "");
   const yes =
     (affirmative.test(response) &&
@@ -280,34 +457,6 @@ export function reviewTurn(
         response,
       ));
   const no = negative.test(input);
-  const asksDays =
-    /\b(?:tell me (?:the |your )?days|(?:which|what) days|days (?:are )?(?:you open|available))\b/i.test(
-      input,
-    );
-  const wantsBooking =
-    /\b(?:book|schedule|reserve|make an appointment)\b/i.test(input) &&
-    !/\b(?:cancel|don't|do not|not ready|can't)\b/i.test(input);
-  if (asksDays && !previous.complete && !day.test(input) && !time.test(input)) {
-    const hours = "We’re open " + business.hours + " Central time. ";
-    if (wantsBooking) next.booking = true;
-    if (pending)
-      return {
-        review: next,
-        answer: hours + readBack(pending, details[pending]),
-      };
-    if (next.booking && confirmed.service && !details.date) {
-      next.asking = "date";
-      return {
-        review: next,
-        answer:
-          hours +
-          "What day and time would you prefer for " +
-          confirmed.service.toLowerCase() +
-          "?",
-      };
-    }
-    if (!wantsBooking) return { review: next, answer: hours.trim() };
-  }
   const question =
     !/\b(?:book|schedule|reserve)\b/i.test(input) &&
     (/\b(?:how much|prices?|costs?|hours|open|policy|what services|insurance|why|what does|how long)\b/i.test(
@@ -646,7 +795,7 @@ export function reviewTurn(
             "Which part should I change? Say first name or last name, then spell it for me.",
         };
       }
-      const date =
+      let date =
         found.date ||
         (previous.booking
           ? extract(
@@ -654,7 +803,19 @@ export function reviewTurn(
               business,
             ).date
           : "");
+      if (previous.booking || wantsBooking || realService) {
+        const inferred = clockPreference(sentence, business);
+        if (
+          inferred &&
+          !/\d\s*[ap]\.?m\b/i.test(sentence) &&
+          !/\b(?:morning|afternoon|evening)\b/i.test(sentence)
+        ) {
+          const when = mentionedDay(sentence);
+          date = when ? when + " at " + inferred : inferred;
+        }
+      }
       if (date) {
+        next.suggestions = undefined;
         const oldDay = details.date.split(" at ")[0];
         if (!day.test(date) && day.test(oldDay))
           set("date", oldDay + " at " + date.replace(/^at /i, ""));
@@ -687,8 +848,7 @@ export function reviewTurn(
     next.booking = true;
   if (!changed && !next.booking && !pending && !next.asking)
     return { review: next, answer: "" };
-  if (question && !changed)
-    return { review: { ...next, pending: undefined }, answer: "" };
+  if (question && !changed) return { review: next, answer: "" };
   if (!changed && !pending && !next.asking && previous.complete)
     return { review: next, answer: "" };
   if (!changed && !yes && !no && (pending || previous.asking) && !question) {
@@ -699,7 +859,7 @@ export function reviewTurn(
         input,
       )
     )
-      return { review: { ...previous, pending: undefined }, answer: "" };
+      return { review: previous, answer: "" };
     if (!(wantsBooking && details.service && !previous.complete))
       return clarify(previous, last);
   }
@@ -708,6 +868,22 @@ export function reviewTurn(
   for (const field of fields) {
     const value = details[field];
     if (!value || confirmed[field] === value) continue;
+    if (field === "date") {
+      const closed = closedDay(value, business);
+      if (closed) {
+        details.date = value.split(" at ")[1] ?? "";
+        next.asking = "date";
+        return {
+          review: next,
+          answer:
+            "We’re closed on " +
+            closed +
+            "s. We’re open " +
+            business.hours +
+            " Central time. Which day works for you?",
+        };
+      }
+    }
     if (field === "date" && outsideHours(value, business)) {
       const dayOnly = value.split(/\s+at\s+/i)[0];
       details.date = day.test(dayOnly) && !time.test(dayOnly) ? dayOnly : "";
@@ -725,7 +901,11 @@ export function reviewTurn(
       return {
         review: next,
         answer: day.test(value)
-          ? "What time on " + value + "?"
+          ? "What time on " +
+            value +
+            "? We’re open " +
+            scheduleFor(business).hours +
+            " Central time."
           : "What day would you like for " + value + "?",
       };
     }
@@ -740,7 +920,14 @@ export function reviewTurn(
   for (const field of ["service", "date", "name", "phone"] as const) {
     if (!details[field]) {
       next.asking = field;
-      return { review: next, answer: ask[field] };
+      const hours = "We’re open " + business.hours + " Central time. ";
+      return {
+        review: next,
+        answer:
+          (field === "date" || (field === "service" && !details.date)
+            ? hours
+            : "") + ask[field],
+      };
     }
   }
   if (!readyToSave(next)) {

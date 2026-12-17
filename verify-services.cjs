@@ -28,8 +28,10 @@ async function test() {
       /check-up and teeth cleaning/i,
     );
     await say("yes both", /day and time/i);
-    await say("Tomorrow at 1 am", /outside our hours/i);
-    await say("1 pm", /tomorrow at 1 pm/i);
+    await say("What times are available on Tuesday?", /8 AM to 6 PM/i);
+    await say("Tuesday at 1 am", /outside our hours/i);
+    await say("1 pm", /Tuesday at 1 pm/i);
+    await say("What time did I pick?", /Tuesday at 1 pm/i);
     await say("yes", /name/i);
     await say("Alex Green", /spelled/i);
     await say("yes", /number/i);

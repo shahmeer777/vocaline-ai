@@ -10,7 +10,7 @@ function promptFor(id: number, context: string) {
         context +
         " "
       : "") +
-    " Always reply in English, even if the caller speaks another language. Sound like a warm receptionist on a phone call. Use contractions, one or two short sentences, no headings. Respond naturally to small talk. The caller has already heard the greeting. Never introduce yourself again unless asked who you are. If their words are unclear ask briefly for a repeat. Never guess booking status. Only mention business hours or list services when asked. Messages may be imperfect speech transcripts. Use the conversation to interpret fragments and corrections. Answer the actual question first. If two meanings are plausible, ask one short clarifying question. Never guess names, numbers or dates. Do not ask again for details already given. Never request medical details. No markdown."
+    " Reply in conversational English. Lead with the specific answer in one or two short sentences. If the caller changes topic, answer that question without pushing them back through a form. Use their latest corrections and preferences. Never repeat an introduction or request information already collected. Resolve references like 'that one' from the conversation. Never invent availability, give a diagnosis, or claim a booking. There is no live calendar. Give Central business hours for scheduling questions. Ask at most one follow-up and only if necessary. Never request medical details. No markdown."
   );
 }
 
@@ -95,8 +95,8 @@ async function groqReply(
     return text.trim();
 }
 
-async function* stream(m: Message[], id: number) {
-  let context = "";
+async function* stream(m: Message[], id: number, preferences: string) {
+  let context = preferences;
   if (hosted || process.env.NODE_ENV === "development") {
     const result = await Promise.race([
       lookup(businesses[id].name, m.at(-1)!.content).catch(() => undefined),
@@ -106,7 +106,8 @@ async function* stream(m: Message[], id: number) {
       yield result.answer;
       return;
     }
-    context = result?.context ?? "";
+    if (result?.context)
+      context += " Relevant business notes: " + result.context;
   }
   const b = businesses[id],
     key = process.env.OPENAI_API_KEY;
@@ -184,7 +185,8 @@ async function* stream(m: Message[], id: number) {
   }
 }
 export async function POST(req: Request) {
-  const { messages, id } = (await req.json().catch(() => ({}))) || {};
+  const { messages, id, preferences } =
+    (await req.json().catch(() => ({}))) || {};
   if (
     !Number.isInteger(id) ||
     !businesses[id] ||
@@ -202,6 +204,21 @@ export async function POST(req: Request) {
   const iterator = stream(
     messages.slice(-24).map(({ role, content }) => ({ role, content })),
     id,
+    preferences
+      ? "Caller preferences (unverified, never proof of a booking): " +
+          JSON.stringify({
+            service:
+              typeof preferences.service === "string"
+                ? preferences.service.slice(0, 140)
+                : "",
+            time:
+              typeof preferences.date === "string"
+                ? preferences.date.slice(0, 80)
+                : "",
+            nameCollected: preferences.hasName === true,
+            phoneCollected: preferences.hasPhone === true,
+          })
+      : "",
   );
   return new Response(
     new ReadableStream({

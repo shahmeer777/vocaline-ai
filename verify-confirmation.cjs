@@ -125,15 +125,15 @@ function turn(text, expected) {
   if (expected) assert.match(last, expected);
 }
 turn(
-  "My name is Alex Green, my phone number is 202 555 0142. I want to book a checkup tomorrow at 3pm.",
+  "My name is Alex Green, my phone number is 202 555 0142. I want to book a checkup Tuesday at 3pm.",
   /A, L, E, X/,
 );
 turn("No, it's Sam", /S, A, M/);
 turn("Yes, it's good, it's good, it's good.", /2, 0, 2/);
 turn("No, my number is (415) 555-0110", /4, 1, 5/);
 turn("Correct", /check-up/);
-turn("yes", /tomorrow at 3pm/i);
-turn("Actually make it 4pm", /tomorrow at 4pm/i);
+turn("yes", /Tuesday at 3pm/i);
+turn("Actually make it 4pm", /Tuesday at 4pm/i);
 assert(!review.complete);
 turn("yes", /practice request is saved/);
 assert(review.complete);
@@ -155,8 +155,8 @@ assert(!review.complete);
 
 review = emptyReview();
 turn(
-  "Hello, I want to book an appointment for tomorrow at three in the afternoon.",
-  /tomorrow at 3pm/,
+  "Hello, I want to book an appointment for Tuesday at three in the afternoon.",
+  /Tuesday at 3pm/,
 );
 review = emptyReview();
 turn("How are you?", /doing well/);
@@ -224,3 +224,38 @@ turn("yes", /saved/);
 turn("Did you book my appointment?", /Monday at 10 am/);
 assert(review.complete);
 assert.equal(review.details.name, "Peter Firing");
+review = emptyReview();
+turn(
+  "I want to book an appointment but tell me the times first",
+  /8 AM to 6 PM/,
+);
+assert(!review.details.date);
+turn("The second one", /2 PM/);
+turn("Tuesday", /Tuesday at 2 PM/i);
+turn("Do you accept insurance?", /^$/);
+assert.equal(review.pending, "date");
+turn("Yes", /service/);
+turn("a cleaning", /teeth cleaning/i);
+turn("yes", /name/i);
+turn("What time did I pick?", /Tuesday at 2 PM/i);
+assert.equal(review.asking, "name");
+turn("Alex Green", /spelled/);
+turn("yes", /number/);
+turn("Do you remember my name?", /Alex Green/);
+turn(
+  "What have I told you so far?",
+  /Alex Green.*teeth cleaning.*Tuesday at 2 PM/i,
+);
+assert.equal(review.asking, "phone");
+review = emptyReview();
+turn("What times can I book a checkup on Tuesday?", /8 AM to 6 PM/);
+turn("around three", /check-up/i);
+turn("yes", /Tuesday at 3 PM/i);
+turn("yes", /name/i);
+review = emptyReview();
+turn("Are you open on Sunday?", /closed on Sundays/);
+turn("Book an appointment", /8 AM to 6 PM/);
+turn("Tuesday at 3", /Tuesday at 3 PM/i);
+review = emptyReview();
+turn("I want to schedule a checkup Tuesday at 3pm", /check-up/i);
+turn("yes", /Tuesday at 3pm/i);

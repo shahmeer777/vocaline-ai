@@ -55,12 +55,12 @@ const { chromium } = require("playwright-core"),
     assert.equal(sent.length, 0);
     await emit([
       ["I want to book", true],
-      ["a check-up tomorrow at 3pm", true],
+      ["a check-up Tuesday at 3pm", true],
     ]);
     await p.waitForTimeout(2700);
     assert.equal(
       await p.locator(".messages .user").first().innerText(),
-      "I want to book a check-up tomorrow at 3pm",
+      "I want to book a check-up Tuesday at 3pm",
     );
     await p.getByText("Listening…").waitFor();
     await p.locator(".voiceDraft input").check();

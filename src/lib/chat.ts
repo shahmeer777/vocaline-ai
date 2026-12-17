@@ -107,7 +107,10 @@ function analyse(messages: Message[], b: Business) {
         (_, h, period) =>
           h + " " + (period.toLowerCase() === "morning" ? "am" : "pm"),
       )
-      .replace(/\b([ap])\.?\s*m\b/gi, "$1m")
+      .replace(
+        /\b([ap])\.?\s*m\b/gi,
+        (_, letter) => letter + (letter === letter.toUpperCase() ? "M" : "m"),
+      )
       .replace(
         /\b(at\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(am|pm|o'clock)\b/gi,
         (_, at, h, suffix) =>

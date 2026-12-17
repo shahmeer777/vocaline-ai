@@ -281,7 +281,16 @@ function Conversation({
       const r = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: b.id, messages: m }),
+        body: JSON.stringify({
+          id: b.id,
+          messages: m,
+          preferences: {
+            service: turn.review.details.service,
+            date: turn.review.details.date,
+            hasName: !!turn.review.details.name,
+            hasPhone: !!turn.review.details.phone,
+          },
+        }),
         signal: c.signal,
       });
       if (!r.ok || !r.body) throw Error();
