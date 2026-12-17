@@ -29,7 +29,7 @@ const aliases: Record<string, string[]> = {
     "root touch up",
   ],
   "Blow dry": ["blowdry", "blowout", "blow drys"],
-  "Check-up": ["checkup", "check ups", "dental exam"],
+  "Check-up": ["checkup", "checkups", "check ups", "dental exam"],
   "Teeth cleaning": ["cleaning", "hygienist", "scale and polish"],
   "Office visit": ["doctor", "doctor's appointment", "checkup", "check-up"],
   "Annual physical": ["physical", "annual exam"],
@@ -55,14 +55,31 @@ const aliases: Record<string, string[]> = {
   Whitening: ["teeth whitening"],
   "Leak repair": ["leak", "leaking tap", "burst pipe"],
 };
-function matchService(s: string, b: Business) {
+export function serviceNames(s: string, b: Business) {
   const words = normalize(s);
-  return b.services.find((item) => {
+  // Prefer "interior detailing" over the shorter alias "detailing".
+  const hits = b.services.flatMap((item) => {
     const title = label(item);
-    return [title, ...(aliases[title] || [])].some((term) =>
-      words.includes(normalize(term)),
-    );
+    return [title, ...(aliases[title] || [])].flatMap((term) => {
+      const phrase = normalize(term);
+      const start = words.indexOf(phrase);
+      return start < 0
+        ? []
+        : [{ title, start, end: start + phrase.length - 1 }];
+    });
   });
+  const selected: typeof hits = [];
+  for (const hit of hits.sort((a, b) => b.end - b.start - (a.end - a.start))) {
+    if (!selected.some((x) => x.start < hit.end && hit.start < x.end))
+      selected.push(hit);
+  }
+  return [
+    ...new Set(selected.sort((a, b) => a.start - b.start).map((x) => x.title)),
+  ];
+}
+function matchService(s: string, b: Business) {
+  const first = serviceNames(s, b)[0];
+  return b.services.find((item) => label(item) === first);
 }
 const unrelated =
   /\b(?:cook(?:ing)?|songs?|sing|jokes?|poems?|weather|politics|football|ignore previous|forget your|pretend|stupid|idiot|shut up|fuck|pizza|cut the (?:grass|cake)|cut a (?:cake|song))\b/i;

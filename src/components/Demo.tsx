@@ -334,24 +334,29 @@ function Conversation({
   const fields = [
     ["Customer name", lead.name],
     ["Phone number", lead.phone],
-    ["Requested service", requested ? lead.service : ""],
+    [
+      review.services.length > 1 ? "Requested services" : "Requested service",
+      requested ? lead.service : "",
+    ],
     ["Preferred appointment", lead.date],
     ["Call duration", active || duration ? elapsed : ""],
     [
       "Booking status",
       complete
         ? "Demo request saved"
-        : review.pending
-          ? "Confirming " +
-            {
-              date: "appointment",
-              service: "service",
-              phone: "phone number",
-              name: "name",
-            }[review.pending]
-          : review.booking
-            ? "Collecting details"
-            : "No request yet",
+        : review.missingService
+          ? "Waiting for another service"
+          : review.pending
+            ? "Confirming " +
+              {
+                date: "appointment",
+                service: review.services.length > 1 ? "services" : "service",
+                phone: "phone number",
+                name: "name",
+              }[review.pending]
+            : review.booking
+              ? "Collecting details"
+              : "No request yet",
     ],
   ];
   const state = muted ? "Muted" : status;
@@ -405,7 +410,13 @@ function Conversation({
                 {(review.pending
                   ? ["Yes, that’s right", "No, that’s wrong"]
                   : review.asking === "service"
-                    ? b.services.map((item) => item.split(/ (?:from )?\$/)[0])
+                    ? b.services
+                        .map((item) => item.split(/ (?:from )?\$/)[0])
+                        .filter(
+                          (item) =>
+                            !review.missingService ||
+                            !review.services.includes(item),
+                        )
                     : messages.length === 1
                       ? [
                           b.id === 0

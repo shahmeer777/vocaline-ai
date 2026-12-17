@@ -14,6 +14,51 @@ require.extensions[".ts"] = (mod, path) =>
 const { reviewTurn, emptyReview } = require("./src/lib/confirmation.ts"),
   { businesses } = require("./src/lib/business.ts");
 {
+  let state = emptyReview(),
+    reply = "";
+  const say = (s) => {
+    const turn = reviewTurn(state, s, businesses[0], reply);
+    state = turn.review;
+    reply = turn.answer;
+    return reply;
+  };
+  assert.match(say("Oh yes, I'm up for checkups."), /check-up/i);
+  assert.match(
+    say("Actually, I am also thinking about teeth cleaning as well."),
+    /check-up and teeth cleaning/i,
+  );
+  for (const phrase of [
+    "and check up and teeth cleaning both",
+    "but teeth cleaning as well. So you have to, you know.",
+    "No, it's not right. We talk about both of them.",
+  ]) {
+    assert.match(say(phrase), /check-up and teeth cleaning/i);
+    assert.equal(state.details.name, "");
+  }
+  assert.match(
+    say("two services, teeth cleaning and White Loon."),
+    /other service/i,
+  );
+  assert.equal(state.missingService, true);
+  assert.match(say("yes"), /other service/i);
+  assert.match(say("Whitening"), /teeth cleaning and whitening/i);
+  assert.match(say("yes"), /day and time/i);
+  assert.equal(state.confirmed.service, "Teeth cleaning and Whitening");
+  say("Tuesday at 10 am");
+  say("yes");
+  say("Alex Green");
+  say("yes");
+  say("202 555 0142");
+  say("yes");
+  assert(state.complete);
+  assert.equal(state.details.service, "Teeth cleaning and Whitening");
+  assert.match(say("Remove whitening"), /teeth cleaning/i);
+  assert.equal(state.details.service, "Teeth cleaning");
+  assert.equal(state.confirmed.name, "Alex Green");
+  say("Just a checkup instead");
+  assert.equal(state.details.service, "Check-up");
+}
+{
   const plumber = businesses[5];
   const start = reviewTurn(
     emptyReview(),

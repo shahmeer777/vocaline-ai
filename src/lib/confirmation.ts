@@ -1,10 +1,12 @@
-import { extract } from "./chat";
+import { extract, serviceNames } from "./chat";
 import type { Business, Message } from "./business";
 
 const fields = ["name", "phone", "service", "date"] as const;
 type Field = (typeof fields)[number];
 type Details = Record<Field, string>;
 export type Review = {
+  services: string[];
+  missingService?: boolean;
   details: Details;
   confirmed: Partial<Record<Field, string>>;
   pending?: Field;
@@ -15,6 +17,7 @@ export type Review = {
 };
 export function emptyReview(): Review {
   return {
+    services: [],
     details: { name: "", phone: "", service: "", date: "" },
     confirmed: {},
     booking: false,
@@ -47,9 +50,9 @@ function readBack(field: Field, value: string) {
         ". Is that correct?"
       );
     case "service":
-      return "I have you down for " + value.toLowerCase() + ". Is that right?";
+      return "You’d like " + value.toLowerCase() + ". Is that right?";
     case "date":
-      return "I have " + value + ". Is that the time you want?";
+      return value + ". Does that time work for you?";
   }
 }
 const affirmative =
@@ -60,6 +63,26 @@ const day =
   /\b(mon|tue|wed|thu|fri|sat|sun|today|tomorrow|tonight|week|\d+\/|\d+ (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i;
 const time =
   /\b(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)|\d{1,2}:\d{2}|morning|afternoon|evening|noon|at \d{1,2})\b/i;
+function outsideHours(date: string, business: Business) {
+  const limits = business.hours.matchAll(/(\d+) (AM|PM)/gi);
+  const [open, close] = Array.from(
+    limits,
+    (m) => ((Number(m[1]) % 12) + (m[2] === "PM" ? 12 : 0)) * 60,
+  );
+  const clock =
+    date.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) ??
+    date.match(/\b(\d{1,2}):(\d{2})\b/);
+  if (!clock) return false;
+  const [, hour, minute = "0", period] = clock;
+  if (+minute >= 60 || (period && (+hour > 12 || +hour < 1))) return true;
+  const minutes =
+    60 *
+      (period
+        ? (+hour % 12) + (period.toLowerCase() === "pm" ? 12 : 0)
+        : +hour) +
+    Number(minute);
+  return minutes < open || minutes >= close;
+}
 function spelling(input: string) {
   const letters = input
     .replace(/^(?:it'?s |spelled |my name is )/i, "")
@@ -190,6 +213,7 @@ function nameFromTurn(
 export function readyToSave(review: Review) {
   return (
     review.booking &&
+    !review.missingService &&
     plausibleName(review.details.name) &&
     fields.every(
       (field) =>
@@ -248,8 +272,13 @@ export function reviewTurn(
   const pending = previous.pending;
   const response = input.replace(/^(?:(?:oh|ah|uh|um|well)[,\s]+)+/i, "");
   const yes =
-    affirmative.test(response) &&
-    !/^(?:thanks|please|thank you)$/i.test(response);
+    (affirmative.test(response) &&
+      !/^(?:thanks|please|thank you)$/i.test(response)) ||
+    (pending === "service" &&
+      previous.services.length === 2 &&
+      /^(?:(?:yes|yeah|yep|correct)[, ]+)?both(?: of them)?(?:,? please)?$/i.test(
+        response,
+      ));
   const no = negative.test(input);
   const asksDays =
     /\b(?:tell me (?:the |your )?days|(?:which|what) days|days (?:are )?(?:you open|available))\b/i.test(
@@ -307,7 +336,7 @@ export function reviewTurn(
     "nine",
   ];
   const sentence = cleaned.replace(
-    /\b(?:(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)[\s,-]*){10,11}\b/gi,
+    /\b(?:(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)[\s,-]*){8,15}\b/gi,
     (group) =>
       group
         .toLowerCase()
@@ -319,9 +348,23 @@ export function reviewTurn(
     [...context, { role: "user", content: sentence }],
     business,
   );
-  const realService =
+  const mentioned =
     found.service &&
-    !["Pricing", "Opening hours", "Appointment"].includes(found.service);
+    !["Pricing", "Opening hours", "Appointment"].includes(found.service)
+      ? serviceNames(sentence, business)
+      : [];
+  const realService = mentioned.length > 0;
+  const both = /\bboth\b|\b(?:two|2) services\b/i.test(input);
+  const additive =
+    /\b(?:also|as well|too|add|plus|along with|in addition|together)\b|^and\b/i.test(
+      input,
+    );
+  const replace = /\b(?:only|just|instead|replace|switch|rather than)\b/i.test(
+    input,
+  );
+  const remove = /\b(?:remove|drop|skip|without|don't want|cancel)\b/i.test(
+    input,
+  );
   const nameExpected =
     pending === "name" ||
     previous.asking === "name" ||
@@ -470,7 +513,19 @@ export function reviewTurn(
       review: next,
       answer: last.includes("caller ID")
         ? "You can type a fictional number like 202-555-0142 instead. In a voice call, select Wait until I press Send to type it."
-        : "I don’t have a number on file, and this demo can’t see caller ID. Could you read me the ten digits?",
+        : "I don’t have a number on file, and this demo can’t see caller ID. Could you read me the full number?",
+    };
+  }
+  const keepOne =
+    previous.missingService &&
+    /^(?:no,? )?(?:just|only) (?:that|one|the first)(?: one)?$/i.test(input);
+  if (previous.missingService && !realService && !question && !keepOne) {
+    return {
+      review: previous,
+      answer:
+        "Which other service should I add to " +
+        details.service.toLowerCase() +
+        "?",
     };
   }
   if (
@@ -486,22 +541,93 @@ export function reviewTurn(
     changed = true;
   } else if (!yes) {
     if (!question) {
-      if (realService) set("service", found.service);
+      if (realService || keepOne || (both && previous.services.length)) {
+        const prior = previous.services;
+        const union = (list: string[]) => [...new Set([...prior, ...list])];
+        let selected = mentioned;
+        if (remove) selected = prior.filter((s) => !mentioned.includes(s));
+        else if (!mentioned.length) selected = prior;
+        else if (
+          !replace &&
+          (additive ||
+            (previous.missingService && mentioned.length === 1) ||
+            (both &&
+              mentioned.length === 1 &&
+              !/\b(?:two|2) services\b/i.test(input)))
+        )
+          selected = union(mentioned);
+        const excluded = input.match(
+          /\b(?:instead of|rather than|not)\s+(.+)/i,
+        );
+        if (excluded && mentioned.length > 1) {
+          const omit = serviceNames(excluded[1], business);
+          selected = mentioned.filter((s) => !omit.includes(s));
+        }
+        if (!selected.length) {
+          next.services = [];
+          next.missingService = false;
+          details.service = "";
+          delete confirmed.service;
+          next.asking = "service";
+          next.pending = undefined;
+          next.complete = false;
+          return { review: next, answer: ask.service };
+        }
+        next.services = selected;
+        set("service", new Intl.ListFormat("en-US").format(selected));
+        next.booking = true;
+        next.complete = false;
+        changed = true;
+        const parts = input.split(/\s+(?:and|plus)\s+(?!\d)/i);
+        const tail = parts.at(-1)!;
+        const unknownExtra =
+          parts.length > 1 &&
+          !!serviceNames(parts.slice(0, -1).join(" "), business).length &&
+          !serviceNames(tail, business).length &&
+          !/^(?:finish|style)\b/i.test(tail) &&
+          !/^(?:i |my |please|then|book|schedule|that|it|the same|a time|for |at |on |\d|yes|both|nothing else|that's all)/i.test(
+            tail,
+          ) &&
+          !day.test(tail) &&
+          !time.test(tail);
+        next.missingService =
+          (both && selected.length < 2 && !replace) ||
+          (unknownExtra && !remove);
+        if (next.missingService) {
+          delete confirmed.service;
+          next.pending = undefined;
+          next.asking = "service";
+          return {
+            review: next,
+            answer:
+              "I caught " +
+              details.service.toLowerCase() +
+              ", but I missed the other service. What else would you like?",
+          };
+        }
+      }
+      const expectingPhone = previous.asking === "phone" || pending === "phone";
       const phone =
+        sentence.match(/(?:\+|plus\s+)?\d(?:[\s().-]*\d){7,}/i)?.[0] ||
         found.phone ||
-        sentence.match(
-          /^(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}$/,
-        )?.[0];
-      const number = phone?.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-      if (number && /^[2-9]\d{2}[2-9]\d{6}$/.test(number))
+        (expectingPhone && /^[\d\s+().-]+$/.test(sentence) ? sentence : "");
+      const number = phone.replace(/\D/g, "");
+      const international = /^(?:\+|plus)/i.test(phone);
+      if (international && /^[1-9]\d{7,14}$/.test(number))
+        set("phone", "+" + number);
+      else if (!international && /^[2-9]\d{2}[2-9]\d{6}$/.test(number))
         set("phone", number.replace(/(\d{3})(\d{3})(\d{4})/, "($1) $2-$3"));
-      else if (number && (previous.asking === "phone" || pending === "phone")) {
+      else if (!international && /^(?!00)\d{11,15}$/.test(number))
+        set("phone", number);
+      else if (number && expectingPhone) {
+        details.phone = "";
+        delete confirmed.phone;
         next.pending = undefined;
         next.asking = "phone";
         return {
           review: next,
           answer:
-            "That doesn’t look like a US callback number. Could you repeat it with the area code?",
+            "Could you repeat the full number with the area code? For an international number, say plus and the country code.",
         };
       }
       const name = nameFromTurn(
@@ -544,6 +670,7 @@ export function reviewTurn(
         next.booking = true;
     }
     if (no && pending && !changed) {
+      if (pending === "service") next.services = [];
       details[pending] = "";
       delete confirmed[pending];
       next.pending = undefined;
@@ -581,6 +708,18 @@ export function reviewTurn(
   for (const field of fields) {
     const value = details[field];
     if (!value || confirmed[field] === value) continue;
+    if (field === "date" && outsideHours(value, business)) {
+      const dayOnly = value.split(/\s+at\s+/i)[0];
+      details.date = day.test(dayOnly) && !time.test(dayOnly) ? dayOnly : "";
+      next.asking = "date";
+      return {
+        review: next,
+        answer:
+          "That’s outside our hours. We’re open " +
+          business.hours +
+          " Central time. What time would work for you?",
+      };
+    }
     if (field === "date" && (!day.test(value) || !time.test(value))) {
       next.asking = "date";
       return {
