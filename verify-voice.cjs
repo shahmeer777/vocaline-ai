@@ -32,6 +32,12 @@ const { chromium } = require("playwright-core"),
     await p.goto("http://127.0.0.1:3210", { waitUntil: "networkidle" });
     const click = (s) => p.getByText(s, { exact: true }).first().click();
     await click("Start voice call");
+    await p.getByText("Speaking…", { exact: true }).waitFor();
+    assert.equal(
+      await p.evaluate(() => Boolean(window.mock)),
+      false,
+      "Greeting must finish before recognition starts",
+    );
     await p.waitForFunction(() => window.mock?.continuous);
     const emit = (parts) =>
       p.evaluate(

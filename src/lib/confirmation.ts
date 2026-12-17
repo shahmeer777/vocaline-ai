@@ -105,6 +105,15 @@ function statusReply(review: Review) {
 }
 function clarify(previous: Review, last: string) {
   const field = previous.pending || previous.asking;
+  if (previous.pending === "service" && previous.details.service) {
+    return {
+      review: previous,
+      answer:
+        "Just checking, did you mean " +
+        previous.details.service.toLowerCase() +
+        "?",
+    };
+  }
   const retry = last.includes("didn’t catch") || last.includes("didn’t get");
   const answer = retry
     ? "We can come back to that. What would you like to do next?"
@@ -237,9 +246,39 @@ export function reviewTurn(
     };
   }
   const pending = previous.pending;
+  const response = input.replace(/^(?:(?:oh|ah|uh|um|well)[,\s]+)+/i, "");
   const yes =
-    affirmative.test(input) && !/^(?:thanks|please|thank you)$/i.test(input);
+    affirmative.test(response) &&
+    !/^(?:thanks|please|thank you)$/i.test(response);
   const no = negative.test(input);
+  const asksDays =
+    /\b(?:tell me (?:the |your )?days|(?:which|what) days|days (?:are )?(?:you open|available))\b/i.test(
+      input,
+    );
+  const wantsBooking =
+    /\b(?:book|schedule|reserve|make an appointment)\b/i.test(input) &&
+    !/\b(?:cancel|don't|do not|not ready|can't)\b/i.test(input);
+  if (asksDays && !previous.complete && !day.test(input) && !time.test(input)) {
+    const hours = "We’re open " + business.hours + " Central time. ";
+    if (wantsBooking) next.booking = true;
+    if (pending)
+      return {
+        review: next,
+        answer: hours + readBack(pending, details[pending]),
+      };
+    if (next.booking && confirmed.service && !details.date) {
+      next.asking = "date";
+      return {
+        review: next,
+        answer:
+          hours +
+          "What day and time would you prefer for " +
+          confirmed.service.toLowerCase() +
+          "?",
+      };
+    }
+    if (!wantsBooking) return { review: next, answer: hours.trim() };
+  }
   const question =
     !/\b(?:book|schedule|reserve)\b/i.test(input) &&
     (/\b(?:how much|prices?|costs?|hours|open|policy|what services|insurance|why|what does|how long)\b/i.test(
@@ -534,7 +573,8 @@ export function reviewTurn(
       )
     )
       return { review: { ...previous, pending: undefined }, answer: "" };
-    return clarify(previous, last);
+    if (!(wantsBooking && details.service && !previous.complete))
+      return clarify(previous, last);
   }
   next.pending = next.asking = undefined;
   next.complete = false;

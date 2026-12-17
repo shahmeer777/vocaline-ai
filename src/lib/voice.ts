@@ -189,8 +189,13 @@ export function call(
   }
   function schedule() {
     cancelTimer();
-    if (!manual && !muted && !waiting && !signal.aborted && draft())
-      timer = setTimeout(submit, 1250);
+    if (!manual && !muted && !waiting && !signal.aborted && draft()) {
+      const unfinished =
+        /\b(?:want to|like to|need to|to book|to schedule|interested in|my name is|my number is|at|for|and|a|an|the)[,.…\s]*$/i.test(
+          draft(),
+        );
+      timer = setTimeout(submit, unfinished ? 2200 : 1250);
+    }
   }
   async function submit() {
     const sentence = draft();
@@ -221,7 +226,9 @@ export function call(
   const note = (s: string) => {
     if (!signal.aborted) status(s);
   };
+  let opening = !returning;
   const listen = () => {
+    if (opening) return;
     if (local && !muted && !signal.aborted) {
       local.resume();
       if (!playback && !waiting) note("Listening…");
@@ -272,6 +279,14 @@ export function call(
           ? "Type below for a spoken reply."
           : "Speech unavailable. You can still type below.",
       );
+  }
+  async function introduce() {
+    // Keep both recognizers idle during the first greeting only.
+    await say(welcome);
+    if (opening) {
+      opening = false;
+      listen();
+    }
   }
   async function start() {
     note("Ringing…");
@@ -430,14 +445,14 @@ export function call(
           },
         );
         listen();
-        void say(welcome);
+        void introduce();
         return;
       } catch {
         if (signal.aborted) return;
       }
     }
     browserListener();
-    void say(welcome);
+    void introduce();
   }
   function browserListener() {
     const w = window as Browser,

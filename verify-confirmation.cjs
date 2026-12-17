@@ -13,6 +13,48 @@ require.extensions[".ts"] = (mod, path) =>
   );
 const { reviewTurn, emptyReview } = require("./src/lib/confirmation.ts"),
   { businesses } = require("./src/lib/business.ts");
+{
+  const plumber = businesses[5];
+  const start = reviewTurn(
+    emptyReview(),
+    "Well, I’m more interested in the drain cleaning service.",
+    plumber,
+    "",
+  );
+  assert.equal(start.review.pending, "service");
+  const noise = reviewTurn(start.review, "Sorry?", plumber, start.answer);
+  assert.equal(noise.review.pending, "service");
+  for (const response of [
+    "Oh, yeah.",
+    "Well, yes!",
+    "Uh, yep",
+    "Oh yeah, that's right",
+  ]) {
+    const accepted = reviewTurn(noise.review, response, plumber, noise.answer);
+    assert.equal(accepted.review.confirmed.service, "Drain cleaning");
+    assert.equal(accepted.review.asking, "date");
+    const days = reviewTurn(
+      accepted.review,
+      "So book an appointment for me. Tell me the days.",
+      plumber,
+      accepted.answer,
+    );
+    assert.match(days.answer, /Daily, 7 AM to 8 PM/);
+    assert.equal(days.review.asking, "date");
+    assert.equal(days.review.confirmed.service, "Drain cleaning");
+    const date = reviewTurn(
+      days.review,
+      "Tuesday at 10 am",
+      plumber,
+      days.answer,
+    );
+    assert.equal(date.review.pending, "date");
+  }
+  assert(
+    !reviewTurn(start.review, "Oh yeah, but no", plumber, start.answer).review
+      .confirmed.service,
+  );
+}
 let review = emptyReview(),
   last = "";
 const guides = JSON.parse(
