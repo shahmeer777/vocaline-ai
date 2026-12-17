@@ -15,6 +15,21 @@ const { reviewTurn, emptyReview } = require("./src/lib/confirmation.ts"),
   { businesses } = require("./src/lib/business.ts");
 let review = emptyReview(),
   last = "";
+const guides = JSON.parse(
+  require("node:child_process").execFileSync(process.execPath, [
+    "starter-guides.cjs",
+  ]),
+);
+for (const guide of guides) {
+  for (const [question] of guide.faq) {
+    const turn = reviewTurn(emptyReview(), question, businesses[guide.id], "");
+    assert.equal(
+      turn.answer,
+      "",
+      "FAQ intercepted by booking logic: " + question,
+    );
+  }
+}
 function turn(text, expected) {
   const item = reviewTurn(review, text, businesses[0], last);
   review = item.review;

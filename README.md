@@ -10,9 +10,13 @@ Run `npm ci` on a fresh checkout, then `npm run dev -- --hostname 127.0.0.1 --po
 2. Enter “Is there parking?” and “Yes, there’s a free lot behind the clinic.” Select **Publish answer**.
 3. Open the live demo, choose Dental Clinic, select **Try text chat** and ask the question. Edit the saved answer and ask again.
 
-Each business has a separate FAQ list. The standard demo chat and browser voice flow check approved answers before calling a model. Booking confirmations are handled separately. Matching uses normalized wording and simple keyword comparisons. It does not retrain a model. Hosted third-party voice agents use their own settings. Treat every published answer as public.
+Each business has a separate FAQ list and public profile. The standard demo chat and browser voice flow check approved answers before calling a model. Booking confirmations are handled separately. For other wording, keyword retrieval supplies up to four relevant excerpts to the configured model. This does not retrain a model. Hosted third-party voice agents use their own settings. Treat every published answer as public.
 
-Development uses SQLite in `.private/vocaline.db` until both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set. Restart after changing settings. The training screen shows the active database. Local answers stay local when switching databases. Turso needs a database-scoped read/write token. It stores FAQs only.
+Select **Business profile & PDF** to enter notes or import selectable text from a PDF. Review the draft before publishing. Extraction happens in the browser, and only the reviewed text is saved. Scans require separate OCR. Limits are 5 MB, 25 pages and 24,000 characters per profile. The starter PDFs are static examples. Changing a profile does not edit existing FAQ answers or the built-in service menu.
+
+To populate a fresh demo on Node 24, run `node --env-file=.env.local starter-guides.cjs --seed` with Turso configured. For local SQLite, run `node --conditions=development -e "process.env.NODE_ENV='development';process.argv.push('--seed');require('./starter-guides.cjs')"` without Turso credentials. Seeding skips existing records and restores missing starter questions.
+
+Development uses SQLite in `.private/vocaline.db` until both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set. Restart after changing settings. The training screen shows the active database. Local answers stay local when switching databases. Turso needs a database-scoped read/write token. It stores FAQs and public profiles.
 
 Keep development bound to loopback. On a hosted site, configure Turso and set a random server-side `TRAINING_SECRET` of at least 32 characters. The owner enters that secret at `/training`. Without it, hosted editing is locked. This is a single-owner portfolio demo. Use separate authenticated accounts and business permissions before onboarding independent customers.
 

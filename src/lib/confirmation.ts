@@ -205,6 +205,13 @@ export function reviewTurn(
     .trim()
     .replaceAll("’", "'")
     .replace(/[.!?]+$/, "");
+  // Policy and preparation questions can mention a service without requesting it.
+  if (
+    /^(?:how (?:do|can) (?:i|we) (?:make an appointment|book|schedule)|is this a real (?:booking|appointment)|what (?:should|do|can) (?:i|we) bring\b.*|can (?:i|we) (?:tour|view) .* (?:remotely|online|virtually))$/i.test(
+      input,
+    )
+  )
+    return { review: previous, answer: "" };
   if (statusQuestion.test(input) && !/^can (?:i|we) book/i.test(input))
     return { review: previous, answer: statusReply(previous) };
   if (

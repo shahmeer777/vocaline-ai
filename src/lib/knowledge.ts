@@ -20,8 +20,12 @@ async function connect() {
     url: hosted ? url! : "file:.private/vocaline.db",
     authToken: authToken || undefined,
   });
-  await db.execute(
-    "CREATE TABLE IF NOT EXISTS faq (business TEXT NOT NULL, question TEXT NOT NULL COLLATE NOCASE, answer TEXT NOT NULL, PRIMARY KEY(business,question))",
+  await db.batch(
+    [
+      "CREATE TABLE IF NOT EXISTS faq (business TEXT NOT NULL, question TEXT NOT NULL COLLATE NOCASE, answer TEXT NOT NULL, PRIMARY KEY(business,question))",
+      "CREATE TABLE IF NOT EXISTS profiles (business TEXT PRIMARY KEY, body TEXT NOT NULL)",
+    ],
+    "write",
   );
   return db;
 }
@@ -29,17 +33,6 @@ export async function database() {
   return (connection ??= connect().catch((e) => {
     connection = undefined;
     throw e;
-  }));
-}
-export async function listAnswers(business: string) {
-  const db = await database();
-  const result = await db.execute({
-    sql: "SELECT question, answer FROM faq WHERE business=? ORDER BY question",
-    args: [business],
-  });
-  return result.rows.map((r) => ({
-    question: String(r.question),
-    answer: String(r.answer),
   }));
 }
 function normalize(s: string) {
@@ -61,16 +54,57 @@ function terms(s: string) {
       ),
   );
 }
-export async function lookup(business: string, input: string) {
-  const entries = await listAnswers(business);
+export async function library(business: string) {
+  const db = await database();
+  const [faqs, profile] = await db.batch(
+    [
+      {
+        sql: "SELECT question,answer FROM faq WHERE business=? ORDER BY question",
+        args: [business],
+      },
+      { sql: "SELECT body FROM profiles WHERE business=?", args: [business] },
+    ],
+    "read",
+  );
+  return {
+    entries: faqs.rows.map((r) => ({
+      question: String(r.question),
+      answer: String(r.answer),
+    })),
+    profile: String(profile.rows[0]?.body ?? ""),
+  };
+}
+export async function lookup(
+  business: string,
+  input: string,
+): Promise<{ answer?: string; context?: string }> {
+  const { entries, profile } = await library(business);
   const exact = entries.find((e) => normalize(e.question) === normalize(input));
-  if (exact) return exact.answer;
+  if (exact) return { answer: exact.answer };
   const words = terms(input);
-  if (!words.size) return;
+  if (!words.size) return {};
   // Only use unambiguous paraphrases. Keep extra qualifiers like “weekend” meaningful.
   const matches = entries.filter((e) => {
     const q = terms(e.question);
     return words.size === q.size && [...words].every((w) => q.has(w));
   });
-  if (matches.length === 1) return matches[0].answer;
+  if (matches.length === 1) return { answer: matches[0].answer };
+  // Retrieve only the most relevant public excerpts. Never send the entire PDF.
+  const rank = (s: string) => [...terms(s)].filter((w) => words.has(w)).length;
+  const candidates = [
+    ...entries.map((e) => ({
+      text: e.question + " " + e.answer,
+      score: rank(e.question) * 3 + rank(e.answer),
+    })),
+    ...profile
+      .split(/\n+|(?<=[.!?])\s+/)
+      .flatMap((line) => line.match(/.{1,500}/gu) ?? [])
+      .map((text) => ({ text, score: rank(text) * 2 })),
+  ]
+    .filter((c) => c.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4);
+  return candidates.length
+    ? { context: JSON.stringify(candidates.map((c) => c.text)) }
+    : {};
 }

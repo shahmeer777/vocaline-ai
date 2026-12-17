@@ -18,6 +18,16 @@ async function check() {
     }
     await page.locator("textarea").waitFor();
     console.log(await page.locator("small").innerText());
+    await btn("Business profile & PDF").click();
+    const original = await page.locator("textarea").inputValue();
+    await page.locator("input[type=file]").setInputFiles("public/guides/0.pdf");
+    await page.getByText(/Text added to the draft/).waitFor();
+    assert(
+      (await page.locator("textarea").inputValue())
+        .slice(original.length)
+        .includes("BrightSmile Dental"),
+    );
+    await btn("FAQs").click();
     const denied = await page.request.post(url + "/api/training", {
       data: { action: "list", id: 0 },
     });
