@@ -1,0 +1,147 @@
+.training {
+  max-width: 1120px;
+  margin: auto;
+  padding: 24px 5% 80px;
+  color: #242429;
+}
+.trainBar,
+.trainTitle,
+.trainRow,
+.training a,
+.training button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trainBar,
+.trainTitle,
+.trainRow {
+  justify-content: space-between;
+}
+.trainBar {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+  font-weight: 700;
+}
+.trainBar svg,
+.training small {
+  color: #b13b16;
+}
+.trainTitle {
+  margin: 54px 0 30px;
+  align-items: end;
+}
+.training h1 {
+  font-size: clamp(34px, 4vw, 54px);
+}
+.training h2 {
+  font-size: 23px;
+  margin: 0;
+}
+.trainDesk {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  overflow: hidden;
+}
+.training aside,
+.training form {
+  padding: clamp(18px, 3vw, 36px);
+  min-width: 0;
+}
+.training aside {
+  background: #faf9f6;
+  border-right: 1px solid var(--line);
+}
+.training p {
+  color: #595963;
+  max-width: 60ch;
+  margin-top: 16px;
+}
+.training label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.training form label {
+  margin: 22px 0;
+}
+.training input,
+.training textarea,
+.training select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #c9c9c9;
+  border-radius: 9px;
+  background: white;
+  color: #202025;
+  display: block;
+  margin-top: 6px;
+  font:
+    500 16px/1.5 "Manrope Variable",
+    sans-serif;
+}
+.training button {
+  border-radius: 9px;
+  background: #26262a;
+  color: white;
+  padding: 10px 16px;
+  font-weight: 650;
+}
+.training aside button {
+  padding: 6px;
+}
+.training .trainItem {
+  display: block;
+  text-align: left;
+  padding: 13px;
+  width: 100%;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  background: transparent;
+  color: inherit;
+  border-bottom: 1px solid var(--line);
+}
+.training .trainItem:hover,
+.training .trainItem[aria-pressed="true"] {
+  background: #f9e8df;
+  color: #9a310e;
+}
+.training .removeAnswer {
+  background: transparent;
+  color: #a53312;
+}
+.training small {
+  font: 500 13px var(--mono);
+}
+.training .trainGate {
+  max-width: 480px;
+  margin: auto;
+}
+@media (max-width: 760px) {
+  .trainTitle,
+  .trainDesk {
+    display: block;
+  }
+  .trainTitle {
+    margin: 26px 0;
+  }
+  .trainTitle label {
+    margin-top: 18px;
+  }
+  .trainBar .logo {
+    font-size: 19px;
+  }
+  .trainBar {
+    font-size: 13px;
+  }
+  .training aside {
+    max-height: 240px;
+    overflow: auto;
+  }
+  .training .trainRow {
+    flex-wrap: wrap;
+  }
+}

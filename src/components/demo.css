@@ -1,0 +1,380 @@
+#demo {
+  background: #f4f3f0;
+  padding-block: clamp(38px, 4vw, 70px);
+}
+#demo .wrap {
+  width: min(92%, 1240px);
+}
+#demo h2 {
+  margin: 0 0 8px;
+  letter-spacing: -0.045em;
+}
+.studio {
+  display: grid;
+  grid-template-columns: 23% minmax(0, 1fr) 25%;
+  margin-top: 34px;
+  background: #fff;
+  border: 1px solid #dad9d6;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 12px 38px #25201806;
+}
+.studio h3 {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  font-weight: 750;
+  margin: 0;
+}
+.industries,
+.liveSummary {
+  background: #fcfcfb;
+  padding: 28px 24px;
+}
+.industries {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.industryList {
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  flex: 1;
+  gap: 4px;
+  margin: 20px -10px -6px;
+}
+.industryList button,
+.industryPicker {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 49px;
+  padding: 0 12px;
+  text-align: left;
+  border-radius: 10px;
+}
+.industryList svg,
+.industryPicker svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.7;
+  flex: none;
+  color: #57575b;
+}
+.industryList button svg:last-child {
+  width: 15px;
+  margin-left: auto;
+  opacity: 0;
+}
+.industryList button:hover {
+  background: #f0efed;
+}
+.industryList button[aria-pressed="true"] {
+  color: #a43718;
+  background: #faebe4;
+}
+.industryList button[aria-pressed="true"] svg {
+  color: inherit;
+  opacity: 1;
+}
+.industryPicker {
+  display: none;
+}
+.conversation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 26px 0;
+  background: radial-gradient(ellipse 50% 30% at center, #fff6ef, transparent);
+}
+.agentTitle {
+  text-align: center;
+}
+.agentTitle strong {
+  display: block;
+  font-size: clamp(35px, 3.2vw, 52px);
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+}
+.agentTitle span {
+  display: block;
+  margin-top: 5px;
+  color: var(--copy);
+  font-size: 16px;
+}
+.voiceRibbon {
+  width: 100%;
+  height: 190px;
+  margin: 10px 0 18px;
+}
+.conversation button:not(.prompts button, .voiceDraft button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-weight: 650;
+  border-radius: 40px;
+}
+.conversation button svg {
+  width: 18px;
+  height: 18px;
+}
+.startVoice,
+.endBtn,
+.muteBtn {
+  min-height: 48px;
+  padding: 0 24px;
+  color: white;
+  background: var(--charcoal);
+}
+.startVoice {
+  min-width: 208px;
+  margin-top: 8px;
+}
+.startVoice:hover {
+  background: var(--signal);
+}
+.switchMode {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--copy);
+  padding: 9px 15px;
+}
+.switchMode:hover,
+.liveSummary button:hover {
+  color: var(--signal);
+}
+.conversation.engaged {
+  padding: 20px 0;
+  background: white;
+  justify-content: flex-start;
+}
+.engaged .agentTitle strong {
+  font-size: 24px;
+}
+.engaged .agentTitle span {
+  font-size: 13px;
+  margin: 1px 0;
+}
+.engaged .voiceRibbon {
+  height: 72px;
+  margin: 0;
+}
+.callState {
+  font-size: 13px;
+  color: var(--signal);
+  font-weight: 650;
+  text-align: center;
+  padding: 0 12px;
+}
+.conversation .messages {
+  width: 100%;
+  flex: 1 1 150px;
+  max-height: 290px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 15px 20px 0;
+}
+.conversation .messages div {
+  font-size: 14px;
+  text-align: left;
+}
+.conversation .prompts {
+  align-self: stretch;
+}
+.conversation .composer {
+  align-self: stretch;
+  margin: 12px 18px 0;
+}
+.conversation .composer button {
+  color: white;
+  background: var(--charcoal);
+}
+.callActions {
+  display: flex;
+  gap: 10px;
+  margin: 15px 0 0;
+}
+.callActions button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 0 18px;
+}
+.endBtn {
+  background: #b1371e;
+}
+.muteBtn:hover,
+.endBtn:hover {
+  filter: brightness(1.25);
+}
+.conversation .voiceDraft {
+  margin: 12px 0 0;
+}
+.studio .liveSummary {
+  border-left: 1px solid var(--line);
+}
+.liveSummary small {
+  margin: 5px 0 14px;
+  font-size: 12px;
+}
+.liveSummary dl {
+  flex: 1;
+  display: grid;
+  align-content: space-evenly;
+}
+.liveSummary dl > div {
+  padding: 9px 0;
+  border-top: 1px solid #e6e5e2;
+}
+.liveSummary dd {
+  margin: 2px 0 0;
+  font:
+    650 14px/1.55 "Manrope Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #969699;
+}
+.liveSummary dd.filled {
+  color: var(--ink);
+}
+.liveSummary button {
+  padding-top: 12px;
+}
+.studioFoot {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-direction: row-reverse;
+  color: var(--copy);
+}
+.studioFoot .bookingLink {
+  margin: 0;
+  font-size: 13px;
+  border: none;
+}
+.studioFoot .bookingLink:hover {
+  color: var(--signal);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liveSummary dd.filled,
+  .agentTitle {
+    animation: arrive 0.35s ease-out;
+  }
+}
+@media (max-width: 1100px) {
+  .industries,
+  .liveSummary {
+    padding: 22px 16px;
+  }
+  .industryList button {
+    font-size: 13px;
+    gap: 8px;
+  }
+}
+@media (max-width: 950px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr) 32%;
+  }
+  .industries {
+    grid-column: 1/-1;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 14px 20px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .industryPicker {
+    display: flex;
+    border: 1px solid var(--line);
+    background: white;
+    min-height: 42px;
+  }
+  .industryPicker select {
+    min-width: 0;
+    font-size: 16px;
+    padding: 8px 0;
+  }
+  .industryList {
+    display: none;
+  }
+}
+@media (min-width: 681px) and (max-width: 950px) {
+  .liveSummary dl {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+@media (max-width: 680px) {
+  #demo .wrap {
+    width: 92%;
+  }
+  #demo h2 {
+    font-size: 32px;
+    line-height: 1.12;
+  }
+  #demo .text-center p {
+    font-size: 14px;
+  }
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 24px;
+    border-radius: 16px;
+  }
+  .industries {
+    padding: 12px 16px;
+  }
+  .industries h3 {
+    display: none;
+  }
+  .industryPicker {
+    width: 100%;
+    color: var(--signal);
+  }
+  .industryPicker select {
+    flex: 1;
+    color: var(--ink);
+  }
+  .studio .liveSummary {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 20px;
+  }
+  .liveSummary dl {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+  }
+  .voiceRibbon {
+    height: 125px;
+    margin: 4px 0;
+  }
+  .conversation {
+    padding: 28px 0 16px;
+  }
+  .conversation.engaged {
+    min-height: 450px;
+  }
+  .studioFoot {
+    flex-direction: column;
+    text-align: center;
+  }
+  .studioFoot dialog {
+    text-align: left;
+  }
+}
+
+.voiceDraft input.correctTranscript {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  cursor: text;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+}
