@@ -28,6 +28,9 @@ import {
 import { call, Config } from "../lib/voice";
 import VoiceRibbon from "./VoiceRibbon";
 import "./demo.css";
+import ManageBooking from "./ManageBooking";
+import { calendarRequest, calendarTurn } from "../lib/booking-client";
+import { displaySlot } from "../lib/calendar";
 function Tooth() {
   return (
     <svg
@@ -53,8 +56,14 @@ const symbols = [
   House,
 ];
 
-type Booking = Review["details"] & { business: string; id: string };
-const storageKey = "vocaline.demoBookings";
+type Booking = Review["details"] & {
+  business: string;
+  id: string;
+  slot: string;
+  businessId: number;
+  cancelled?: number;
+};
+const storageKey = "vocaline.calendarBookings";
 export default function Demo({ config }: { config: Config }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const latest = useRef<Booking[]>([]);
@@ -124,6 +133,7 @@ export default function Demo({ config }: { config: Config }) {
             key={id + ":" + reset}
             b={businesses[id]}
             config={config}
+            bookings={bookings}
             record={(entry) =>
               store(
                 [
@@ -139,7 +149,26 @@ export default function Demo({ config }: { config: Config }) {
           {" "}
           <button
             className="bookingLink"
-            onClick={() => bookingDialog.current?.showModal()}
+            onClick={() => {
+              bookingDialog.current?.showModal();
+              for (const entry of latest.current) {
+                calendarRequest({
+                  action: "status",
+                  id: entry.businessId,
+                  token: entry.id,
+                })
+                  .then((data) => {
+                    store(
+                      latest.current.map((row) =>
+                        row.id === entry.id
+                          ? { ...row, ...data, date: displaySlot(data.slot) }
+                          : row,
+                      ),
+                    );
+                  })
+                  .catch(() => {});
+              }
+            }}
           >
             <CalendarDays size={17} />
             Appointment history ({bookings.length})
@@ -159,8 +188,8 @@ export default function Demo({ config }: { config: Config }) {
               </button>
               <h2>Appointment history</h2>
               <p>
-                Practice requests saved in this tab only. No calendar
-                appointments are created.
+                Demo calendar bookings from this tab. Clearing history leaves
+                the reservations in place.
               </p>
               {bookings.length === 0 ? (
                 <p className="mt-5">
@@ -173,11 +202,34 @@ export default function Demo({ config }: { config: Config }) {
                     <article key={row.id}>
                       <strong>{row.business}</strong>
                       <p>
+                        {row.cancelled ? "Cancelled · " : ""}
                         {row.service} · {row.date}
                       </p>
                       <p>
                         {row.name} · {row.phone}
                       </p>
+                      {!row.cancelled && (
+                        <ManageBooking
+                          key={row.slot}
+                          id={row.businessId}
+                          token={row.id}
+                          slot={row.slot}
+                          onChange={(slot, cancelled) =>
+                            store(
+                              latest.current.map((item) =>
+                                item.id === row.id
+                                  ? {
+                                      ...item,
+                                      slot,
+                                      cancelled,
+                                      date: displaySlot(slot),
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                      )}
                     </article>
                   ))}
                   <button className="mt-4 underline" onClick={() => store([])}>
@@ -189,7 +241,7 @@ export default function Demo({ config }: { config: Config }) {
           </dialog>
           <small>
             Demo only. Use fictional details. Voice clips may be sent to Groq.
-            No real appointments are made.
+            Reservations go to the shared demo calendar only.
           </small>
         </div>
       </div>
@@ -198,11 +250,13 @@ export default function Demo({ config }: { config: Config }) {
 }
 function Conversation({
   record,
+  bookings,
   b,
   config,
   reset,
 }: {
   record: (entry: Booking) => void;
+  bookings: Booking[];
   b: Business;
   config: Config;
   reset: () => void;
@@ -251,24 +305,76 @@ function Conversation({
       ...history.current,
       { role: "user", content: input.trim() },
     ];
+    const wasComplete = reviewRef.current.complete;
     const turn = reviewTurn(
       reviewRef.current,
       input,
       b,
       history.current.at(-1)?.content || "",
     );
-    const wasComplete = reviewRef.current.complete;
+    type("");
+    if (
+      wasComplete &&
+      !/\b(?:appointment|book\w*|scheduled|confirm\w*|cancel\w*|reschedule|change|move|saved|calendar|date|when|time|slot|visit|reservation|did it|start over|tomorrow)\b/i.test(
+        input,
+      )
+    ) {
+      turn.review = reviewRef.current;
+      turn.answer = /^(?:thank you|thanks|bye|goodbye)[.! ]*$/i.test(input)
+        ? "You’re welcome. Have a good day!"
+        : "";
+    } else if (wasComplete && bookingId.current) {
+      turn.review = reviewRef.current;
+      wait(true);
+      try {
+        const result = await calendarRequest(
+          { action: "status", id: b.id, token: bookingId.current },
+          "",
+          c.signal,
+        );
+        turn.answer = result.cancelled
+          ? "That demo appointment was cancelled. Start over to book another time."
+          : "Your demo appointment is confirmed for " +
+            displaySlot(result.slot) +
+            ". You can change or cancel it in Appointment history.";
+        if (result.cancelled) {
+          turn.review = emptyReview();
+          bookingId.current = "";
+        } else
+          turn.review = {
+            ...turn.review,
+            details: { ...turn.review.details, date: displaySlot(result.slot) },
+          };
+      } catch {
+        turn.answer =
+          "I can’t verify the appointment right now. Please try again.";
+      }
+      wait(false);
+    } else if (!wasComplete) {
+      bookingId.current ||= crypto.randomUUID();
+      wait(true);
+      const slot = await calendarTurn(
+        b,
+        input,
+        turn,
+        bookingId.current,
+        c.signal,
+      );
+      if (c.signal.aborted) return "";
+      wait(false);
+      if (slot && readyToSave(turn.review)) {
+        turn.review.details.date = displaySlot(slot);
+        record({
+          id: bookingId.current,
+          businessId: b.id,
+          business: b.name,
+          slot,
+          ...turn.review.details,
+        });
+      }
+    }
     reviewRef.current = turn.review;
     setReview(turn.review);
-    type("");
-    if (turn.review.complete && !wasComplete && readyToSave(turn.review)) {
-      bookingId.current ||= crypto.randomUUID();
-      record({
-        id: bookingId.current,
-        business: b.name,
-        ...turn.review.details,
-      });
-    }
     if (turn.answer) {
       request.current = null;
       save([...m, { role: "assistant", content: turn.answer }]);
@@ -336,6 +442,7 @@ function Conversation({
   const lead = review.details;
   const requested =
     lead.service && !["Opening hours", "Pricing"].includes(lead.service);
+  const saved = bookings.find((row) => row.id === bookingId.current);
   const complete = review.complete;
   const elapsed = [Math.floor(duration / 60), duration % 60]
     .map((n) => String(n).padStart(2, "0"))
@@ -347,25 +454,30 @@ function Conversation({
       review.services.length > 1 ? "Requested services" : "Requested service",
       requested ? lead.service : "",
     ],
-    ["Preferred appointment", lead.date],
+    [
+      complete ? "Appointment" : "Preferred appointment",
+      saved?.date ?? lead.date,
+    ],
     ["Call duration", active || duration ? elapsed : ""],
     [
       "Booking status",
-      complete
-        ? "Demo request saved"
-        : review.missingService
-          ? "Waiting for another service"
-          : review.pending
-            ? "Confirming " +
-              {
-                date: "appointment",
-                service: review.services.length > 1 ? "services" : "service",
-                phone: "phone number",
-                name: "name",
-              }[review.pending]
-            : review.booking
-              ? "Collecting details"
-              : "No request yet",
+      saved?.cancelled
+        ? "Cancelled"
+        : complete
+          ? "Demo appointment confirmed"
+          : review.missingService
+            ? "Waiting for another service"
+            : review.pending
+              ? "Confirming " +
+                {
+                  date: "appointment",
+                  service: review.services.length > 1 ? "services" : "service",
+                  phone: "phone number",
+                  name: "name",
+                }[review.pending]
+              : review.booking
+                ? "Collecting details"
+                : "No request yet",
     ],
   ];
   const state = muted ? "Muted" : status;
@@ -526,7 +638,7 @@ function Conversation({
                         <span>{draft}</span>
                       )}
                       <button
-                        disabled={muted || !draft.trim()}
+                        disabled={busy || muted || !draft.trim()}
                         onClick={() => session.current?.submit()}
                       >
                         Send

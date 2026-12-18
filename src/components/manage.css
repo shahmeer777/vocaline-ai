@@ -1,0 +1,31 @@
+.manageVisit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-top: 12px;
+}
+.manageVisit button,
+.manageVisit select,
+.manageVisit input {
+  display: block;
+  background: #fff;
+  border: 1px solid #d7d5d2;
+  color: #242429;
+  font:
+    600 13px/1.4 "Manrope Variable",
+    sans-serif;
+  border-radius: 8px;
+  padding: 8px 11px;
+  width: auto;
+}
+.manageVisit label {
+  font-size: 12px;
+}
+.manageVisit .cancelVisit,
+.manageVisit [role="alert"] {
+  color: #ac3317;
+}
+.manageVisit button:hover {
+  background: #f9ede8;
+}

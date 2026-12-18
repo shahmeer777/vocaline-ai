@@ -1,6 +1,6 @@
 import type { Business } from "./business";
 
-// The demo can take preferences during opening hours. It has no live calendar.
+// Opening hours constrain the internal demo calendar.
 const weekdays = [
   "Monday",
   "Tuesday",

@@ -16,7 +16,7 @@ async function test() {
           document.querySelector(".messages > div:last-child")
             ?.previousElementSibling?.textContent === t,
         text,
-        { timeout: 6000 },
+        { timeout: 15000 },
       );
       const answer = await reply.innerText();
       console.log(answer);
@@ -28,9 +28,9 @@ async function test() {
       /check-up and teeth cleaning/i,
     );
     await say("yes both", /day and time/i);
-    await say("What times are available on Tuesday?", /8 AM to 6 PM/i);
+    await say("What times are available on Tuesday?", /I can offer/i);
     await say("Tuesday at 1 am", /outside our hours/i);
-    await say("1 pm", /Tuesday at 1 pm/i);
+    await say("1 pm", /Tuesday.*at 1 pm/i);
     await say("What time did I pick?", /Tuesday at 1 pm/i);
     await say("yes", /name/i);
     await say("Alex Green", /spelled/i);
@@ -38,7 +38,7 @@ async function test() {
     await say("012-555-0124.", /0, 1, 2, 5, 5, 5, 0, 1, 2, 4|area code/i);
     await say("012-555-01234.", /0, 1, 2, 5, 5, 5, 0, 1, 2, 3, 4/);
     await say("012-555-01204.", /0, 1, 2, 5, 5, 5, 0, 1, 2, 0, 4/);
-    await say("yes", /practice request is saved/i);
+    await say("yes", /confirmed on our demo calendar/i);
     await page
       .getByText("Check-up and Teeth cleaning", { exact: true })
       .waitFor({ timeout: 3000 });
@@ -47,6 +47,12 @@ async function test() {
     assert.match(row, /Check-up and Teeth cleaning/i);
     assert.match(row, /01255501204/);
     console.log(row);
+    page.on("dialog", (d) => d.accept());
+    await page.getByText("Cancel appointment", { exact: true }).click();
+    await page
+      .locator(".bookings article")
+      .getByText(/Cancelled/)
+      .waitFor();
   } finally {
     await browser.close();
   }

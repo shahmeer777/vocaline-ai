@@ -16,7 +16,7 @@ Select **Business profile & PDF** to enter notes or import selectable text from 
 
 To populate a fresh demo on Node 24, run `node --env-file=.env.local starter-guides.cjs --seed` with Turso configured. For local SQLite, run `node --conditions=development -e "process.env.NODE_ENV='development';process.argv.push('--seed');require('./starter-guides.cjs')"` without Turso credentials. Seeding skips existing records and restores missing starter questions.
 
-Development uses SQLite in `.private/vocaline.db` until both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set. Restart after changing settings. The training screen shows the active database. Local answers stay local when switching databases. Turso needs a database-scoped read/write token. It stores FAQs and public profiles.
+Development uses SQLite in `.private/vocaline.db` until both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set. Restart after changing settings. The training screen shows the active database. Local answers stay local when switching databases. Turso needs a database-scoped read/write token. It stores FAQs, public profiles and fictional reservations.
 
 Keep development bound to loopback. On a hosted site, configure Turso and set a random server-side `TRAINING_SECRET` of at least 32 characters. The owner enters that secret at `/training`. Without it, hosted editing is locked. This is a single-owner portfolio demo. Use separate authenticated accounts and business permissions before onboarding independent customers.
 
@@ -40,4 +40,12 @@ Consultation requests append to .private/consultations.jsonl on a writable local
 
 With Chrome installed, run `node verify.cjs` against the running local server on port 3210 with empty provider keys. It uses Playwright, a simulated microphone, and a stub for form submission. Screenshots go to .next. Run `npm run build` to check TypeScript and production compilation.
 
-For voice, choose **Wait until I press Send** for manual turns. Manual mode allows editing a transcript before sending it. The browser fallback waits 1.25 seconds after recognition finishes a phrase. **Demo bookings** lists up to 30 complete practice requests per tab, stored in sessionStorage. Refreshing keeps the list. Clearing it or closing the tab discards it. Use fictional details. With the dev server running on port 3210 and no hosted voice keys, run `node verify-voice.cjs` to exercise simulated speech fragments, manual sending and booking history.
+For voice, choose **Wait until I press Send** for manual turns. Manual mode allows editing a transcript before sending it. The browser fallback waits 1.25 seconds after recognition finishes a phrase. **Appointment history** keeps up to 30 private reservation links per tab. Closing the tab or clearing history loses those links. The database bookings remain until cancelled. Use fictional details. With the dev server running on port 3210 and no hosted voice keys, run `node verify-voice.cjs` to exercise simulated speech fragments, manual sending and booking history.
+
+## Demo calendar
+
+Open [Calendar](http://127.0.0.1:3210/calendar) with the same training key. Choose a business and week, then select a day. Refresh to pull the latest bookings. Each reservation occupies one 30-minute slot in America/Chicago, including multi-service visits. The internal calendar is independent of real businesses, Google Calendar and email. The conversational flow supports weekdays, today and tomorrow. The date picker supports moving bookings up to a year ahead.
+
+Only use fictional details. The owner can see all businesses. Callers can change or cancel from Appointment history with a private per-booking token. Cancelled records remain visible for audit. For a public launch, add abuse controls, customer authentication, retention limits and per-business owner authorization.
+
+Run `node --env-file=.env.local verify-calendar.cjs` with the development server and Chrome to exercise the private calendar, concurrent bookings and cancellations. Run `node verify-services.cjs` and `node verify-voice.cjs` with free Tuesday test slots for the demo conversation checks. These tests create fictional reservations and cancel them on success.

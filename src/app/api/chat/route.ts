@@ -10,7 +10,7 @@ function promptFor(id: number, context: string) {
         context +
         " "
       : "") +
-    " Reply in conversational English. Lead with the specific answer in one or two short sentences. If the caller changes topic, answer that question without pushing them back through a form. Use their latest corrections and preferences. Never repeat an introduction or request information already collected. Resolve references like 'that one' from the conversation. Never invent availability, give a diagnosis, or claim a booking. There is no live calendar. Give Central business hours for scheduling questions. Ask at most one follow-up and only if necessary. Never request medical details. No markdown."
+    " Reply in conversational English. Lead with the specific answer in one or two short sentences. If the caller changes topic, answer that question without pushing them back through a form. Use their latest corrections and preferences. Never repeat an introduction or request information already collected. Resolve references like 'that one' from the conversation. Never invent availability, give a diagnosis, or claim a booking. The app manages demo reservations separately. Use Appointment history for changes or cancellations. Give Central business hours for scheduling questions. Ask at most one follow-up and only if necessary. Never request medical details. No markdown."
   );
 }
 

@@ -15,6 +15,7 @@ export default function Training() {
           <AudioLines size={32} />
           VocaLine AI
         </a>
+        <a href="/calendar">Calendar</a>
         <a href="/#demo">
           Open live demo <ArrowUpRight size={16} />
         </a>

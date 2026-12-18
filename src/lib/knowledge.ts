@@ -24,6 +24,8 @@ async function connect() {
     [
       "CREATE TABLE IF NOT EXISTS faq (business TEXT NOT NULL, question TEXT NOT NULL COLLATE NOCASE, answer TEXT NOT NULL, PRIMARY KEY(business,question))",
       "CREATE TABLE IF NOT EXISTS profiles (business TEXT PRIMARY KEY, body TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS appointments (id TEXT PRIMARY KEY, business TEXT NOT NULL, slot TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, service TEXT NOT NULL, cancelled INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS occupied ON appointments(business,slot) WHERE cancelled=0",
     ],
     "write",
   );

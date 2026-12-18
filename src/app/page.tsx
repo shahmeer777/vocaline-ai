@@ -97,7 +97,7 @@ const faq = [
   ],
   [
     "Does this demo make real bookings?",
-    "No. Each business is fictional. The preview shows how inquiries are captured without changing a real calendar.",
+    "Each business is fictional. Confirmed reservations occupy a 30-minute slot on the VocaLine demo calendar only. You can reschedule or cancel from Appointment history in the same tab.",
   ],
 ];
 function Steps({ items }: { items: string[][] }) {

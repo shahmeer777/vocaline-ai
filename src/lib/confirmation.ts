@@ -14,6 +14,7 @@ const fields = ["name", "phone", "service", "date"] as const;
 type Field = (typeof fields)[number];
 type Details = Record<Field, string>;
 export type Review = {
+  offeredDay?: string;
   suggestions?: string[];
   services: string[];
   missingService?: boolean;
@@ -394,6 +395,7 @@ export function reviewTurn(
       : "";
     return {
       review: next,
+      checkOpenings: true,
       answer:
         opening +
         " I can’t see live openings. Would you like to request " +
@@ -815,6 +817,7 @@ export function reviewTurn(
         }
       }
       if (date) {
+        if (day.test(date)) next.offeredDay = undefined;
         next.suggestions = undefined;
         const oldDay = details.date.split(" at ")[0];
         if (!day.test(date) && day.test(oldDay))
@@ -831,6 +834,7 @@ export function reviewTurn(
         next.booking = true;
     }
     if (no && pending && !changed) {
+      if (pending === "date") next.offeredDay = undefined;
       if (pending === "service") next.services = [];
       details[pending] = "";
       delete confirmed[pending];
@@ -910,7 +914,7 @@ export function reviewTurn(
       };
     }
     next.pending = field;
-    return { review: next, answer: readBack(field, value) };
+    return { review: next, checkTime:field==="date", answer: readBack(field, value) };
   }
   if (!next.booking)
     return {
