@@ -14,6 +14,48 @@ require.extensions[".ts"] = (mod, path) =>
 const { reviewTurn, emptyReview } = require("./src/lib/confirmation.ts"),
   { businesses } = require("./src/lib/business.ts");
 {
+  const dental = businesses[0];
+  const first = reviewTurn(
+    emptyReview(),
+    "Well, this is James, and I want you to book for a whitening treatment for my teeth.",
+    dental,
+    "",
+  );
+  assert.equal(first.review.details.name, "James");
+  assert.equal(first.review.pending, "service");
+  const follow = (text) => reviewTurn(first.review, text, dental, first.answer);
+  const emphatic = "Yes, 100% what the fuck are you doing? Yes.";
+  for (const text of [
+    "We have 100%",
+    "Yes, 100%",
+    "one hundred percent",
+    "I already said yes",
+    emphatic,
+  ]) {
+    const result = follow(text);
+    assert.equal(result.review.confirmed.service, "Whitening", text);
+    assert.equal(result.review.pending, "name");
+    assert.match(result.answer, /J, A, M, E, S/);
+  }
+  const second = follow("We have 100%");
+  const third = reviewTurn(second.review, emphatic, dental, second.answer);
+  assert.equal(third.review.confirmed.name, "James");
+  assert.equal(third.review.asking, "date");
+  assert.match(third.answer, /day and time/i);
+  for (const text of [
+    "I'm not 100% sure",
+    "Yes, but no",
+    "Do you charge 100% upfront?",
+    "Yes, what are you doing, not whitening, yes",
+  ]) {
+    assert(!follow(text).review.confirmed.service, text);
+  }
+  assert.equal(
+    follow("Yes, but I meant cleaning").review.details.service,
+    "Teeth cleaning",
+  );
+}
+{
   let state = emptyReview(),
     reply = "";
   const say = (s) => {

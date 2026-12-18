@@ -70,6 +70,42 @@ const affirmative =
   /^(?:(?:yes|yep|yeah|yup|correct|right|sure|ok(?:ay)?|good|perfect|please|go ahead|that'?s (?:correct|right|good|fine)|it'?s (?:good|correct|right|fine)|sounds good|exactly|absolutely|confirmed|thank you|thanks|you got it|that works)\b[\s,.!?-]*)+$/i;
 const negative =
   /^(?:no|nope|wrong|incorrect|not right|that'?s (?:wrong|not right|incorrect))\b/i;
+function confirmsPending(response: string, field: Field, business: Business) {
+  // Percentages alone can be a quote or a number. Only accept the ambiguous
+  // speech transcript as an answer to a service read-back.
+  const text = response
+    .toLowerCase()
+    .replace(
+      /\b(?:100\s*(?:%|percent\b)|(?:one |a )?hundred percent\b)/g,
+      " absolutely ",
+    )
+    .replace(/[.,!?\s—-]+/g, " ")
+    .trim();
+  if (field === "service" && text === "we have absolutely") return true;
+  if (affirmative.test(text) && !/^(?:thanks|please|thank you)$/.test(text))
+    return true;
+  // Keep corrections, new details and uncertainty out of the emphatic-yes path.
+  if (
+    /\d|\b(?:no|not|never|nope|wrong|incorrect|actually|except|instead|but|wait|maybe|unsure|change|cancel|stop|don't|isn't|wasn't|meant|rather|only|add|also|or|if|unless|name|phone|number|time|date)\b/.test(
+      text,
+    ) ||
+    serviceNames(text, business).length ||
+    day.test(text) ||
+    time.test(text)
+  )
+    return false;
+  const parts = text.split(" ");
+  const positive = /^(?:yes|yeah|yep|yup|correct|absolutely)$/;
+  const complaint =
+    /\b(?:why (?:do|are)|what (?:the \w+ )?are you|i (?:already )?(?:said|told you)|keep asking|asking me again|for the (?:last|third|second) time|how many times)\b/;
+  return (
+    complaint.test(text) &&
+    ((positive.test(parts[0]) && positive.test(parts.at(-1)!)) ||
+      /^(?:i (?:already )?said |i told you )(?:yes|yeah|yep|correct)$/.test(
+        text,
+      ))
+  );
+}
 const day =
   /\b(mon|tue|wed|thu|fri|sat|sun|today|tomorrow|tonight|week|\d+\/|\d+ (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i;
 const time =
@@ -140,6 +176,14 @@ function statusReply(review: Review) {
 function clarify(previous: Review, last: string) {
   const field = previous.pending || previous.asking;
   if (previous.pending === "service" && previous.details.service) {
+    if (last.startsWith("Just checking,"))
+      return {
+        review: previous,
+        answer:
+          "I’m sorry I missed that. I still have " +
+          previous.details.service.toLowerCase() +
+          " on your request. Would you like to keep it or change it?",
+      };
     return {
       review: previous,
       answer:
@@ -206,7 +250,9 @@ function nameFromTurn(
     return words.join(" ");
   }
   const intro = !current
-    ? cleaned.match(/^(?:i'm|i am|this is)\s+(.+)/i)?.[1]
+    ? cleaned.match(
+        /^(?:(?:well|hello|hey|hi|okay|so|um|uh|yes)[,!\s]+)*(?:i'm|i am|this is)\s+(.+)/i,
+      )?.[1]
     : undefined;
   const candidate = (label || intro)
     ?.split(/[,!.?]|\s+(?:and|for|my|on|at|phone|i|from|calling|please)\b/i)[0]
@@ -451,6 +497,7 @@ export function reviewTurn(
   }
   const response = input.replace(/^(?:(?:oh|ah|uh|um|well)[,\s]+)+/i, "");
   const yes =
+    (!!pending && confirmsPending(response, pending, business)) ||
     (affirmative.test(response) &&
       !/^(?:thanks|please|thank you)$/i.test(response)) ||
     (pending === "service" &&
@@ -869,7 +916,15 @@ export function reviewTurn(
   }
   next.pending = next.asking = undefined;
   next.complete = false;
-  for (const field of fields) {
+  const order =
+    !previous.details.service &&
+    realService &&
+    !details.phone &&
+    !previous.asking &&
+    !pending
+      ? (["service", "name", "phone", "date"] as const)
+      : fields;
+  for (const field of order) {
     const value = details[field];
     if (!value || confirmed[field] === value) continue;
     if (field === "date") {
@@ -914,7 +969,11 @@ export function reviewTurn(
       };
     }
     next.pending = field;
-    return { review: next, checkTime:field==="date", answer: readBack(field, value) };
+    return {
+      review: next,
+      checkTime: field === "date",
+      answer: readBack(field, value),
+    };
   }
   if (!next.booking)
     return {
